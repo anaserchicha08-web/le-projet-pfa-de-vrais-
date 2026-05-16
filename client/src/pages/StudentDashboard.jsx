@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { FileText, Clock, Sparkles, LogOut, Calendar } from 'lucide-react';
 import axios from 'axios';
 import CalendarView from '../components/CalendarView';
+import { ResponsiveContainer, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Bar, PieChart, Pie, Cell, Legend } from 'recharts';
 
 const StudentDashboard = () => {
     const { user, logout } = useContext(AuthContext);
@@ -124,8 +125,8 @@ const StudentDashboard = () => {
                                         {grades.map((g) => (
                                             <tr key={g.id}>
                                                 <td>{g.subject_name}</td>
-                                                <td>{g.value}/20</td>
-                                                <td>{g.comments || '-'}</td>
+                                                <td>{g.score}/20</td>
+                                                <td>{g.description || '-'}</td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -174,14 +175,92 @@ const StudentDashboard = () => {
                             {loadingAI ? (
                                 <p style={{ color: 'var(--text-secondary)' }}>Analyse de vos performances en cours...</p>
                             ) : (
-                                <div style={{ 
-                                    background: 'rgba(255,255,255,0.02)', 
-                                    padding: '1.5rem', 
-                                    borderRadius: '8px', 
-                                    border: '1px solid var(--glass-border)',
-                                    lineHeight: '1.6'
-                                }}>
-                                    {synthesis}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                                    <div style={{ 
+                                        background: 'rgba(255,255,255,0.02)', 
+                                        padding: '1.5rem', 
+                                        borderRadius: '8px', 
+                                        border: '1px solid var(--glass-border)',
+                                        lineHeight: '1.6',
+                                        whiteSpace: 'pre-wrap'
+                                    }}>
+                                        {synthesis}
+                                    </div>
+                                    
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
+                                        {grades.length > 0 && (
+                                            <div style={{ 
+                                                background: 'rgba(255,255,255,0.02)', 
+                                                padding: '1.5rem', 
+                                                borderRadius: '8px', 
+                                                border: '1px solid var(--glass-border)'
+                                            }}>
+                                                <h3 style={{ marginBottom: '1.5rem', textAlign: 'center' }}>Aperçu de mes notes</h3>
+                                                <div style={{ width: '100%', height: 300 }}>
+                                                    <ResponsiveContainer>
+                                                        <BarChart data={grades.map(g => ({ ...g, score: parseFloat(g.score) }))} margin={{ top: 20, right: 30, left: 0, bottom: 20 }}>
+                                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+                                                            <XAxis dataKey="subject_name" stroke="rgba(255,255,255,0.5)" angle={-45} textAnchor="end" height={60} />
+                                                            <YAxis stroke="rgba(255,255,255,0.5)" domain={[0, 20]} />
+                                                            <Tooltip 
+                                                                contentStyle={{ background: 'rgba(15, 23, 42, 0.9)', border: '1px solid var(--glass-border)', borderRadius: '8px', color: 'white' }}
+                                                                itemStyle={{ color: 'var(--primary-color)' }}
+                                                                formatter={(value) => [`${value} / 20`, 'Note']}
+                                                            />
+                                                            <Bar dataKey="score" fill="var(--primary-color)" radius={[4, 4, 0, 0]} />
+                                                        </BarChart>
+                                                    </ResponsiveContainer>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div style={{ 
+                                            background: 'rgba(255,255,255,0.02)', 
+                                            padding: '1.5rem', 
+                                            borderRadius: '8px', 
+                                            border: '1px solid var(--glass-border)',
+                                            display: 'flex',
+                                            flexDirection: 'column'
+                                        }}>
+                                            <h3 style={{ marginBottom: '1.5rem', textAlign: 'center' }}>Risque de sanction (Absences)</h3>
+                                            
+                                            {Math.floor(absences.length / 10) > 0 && (
+                                                <div style={{ background: 'rgba(239, 68, 68, 0.2)', color: 'var(--danger)', padding: '0.75rem', borderRadius: '4px', marginBottom: '1rem', textAlign: 'center', fontWeight: 'bold' }}>
+                                                    Attention : Vous avez déjà été suspendu {Math.floor(absences.length / 10)} fois.
+                                                </div>
+                                            )}
+
+                                            <div style={{ width: '100%', height: 300 }}>
+                                                <ResponsiveContainer>
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={[
+                                                                { name: 'Absences actuelles', value: absences.length % 10 },
+                                                                { name: 'Marge avant sanction', value: 10 - (absences.length % 10) }
+                                                            ]}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            innerRadius={60}
+                                                            outerRadius={100}
+                                                            paddingAngle={5}
+                                                            dataKey="value"
+                                                        >
+                                                            <Cell fill="#ef4444" /> {/* Rouge pour les absences accumulées */}
+                                                            <Cell fill="#10b981" /> {/* Vert pour la marge */}
+                                                        </Pie>
+                                                        <Tooltip 
+                                                            contentStyle={{ background: 'rgba(15, 23, 42, 0.9)', border: '1px solid var(--glass-border)', borderRadius: '8px', color: 'white' }}
+                                                            formatter={(value) => [value, '']}
+                                                        />
+                                                        <Legend />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <p style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: 'auto', fontSize: '0.875rem' }}>
+                                                Chaque palier de 10 absences entraîne une suspension de 3 jours.
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
                             )}
                         </div>

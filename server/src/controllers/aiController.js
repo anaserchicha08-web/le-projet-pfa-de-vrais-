@@ -38,11 +38,39 @@ const generateStudentSynthesis = async (req, res) => {
                     Provide an encouraging but objective assessment of their performance, highlighting strengths and areas for improvement. Be professional and write in French.
                     `;
 
-                    // If mock key, return a mock response
                     if (process.env.ANTHROPIC_API_KEY === 'mock-api-key' || !process.env.ANTHROPIC_API_KEY) {
-                        return res.json({ 
-                            synthesis: "Cette évaluation est générée automatiquement. L'étudiant présente de bons résultats dans l'ensemble. Ses absences sont dans la moyenne. Continuez vos efforts pour le prochain trimestre !" 
-                        });
+                        let mockSynthesis = `Analyse générée localement pour ${student.name} :\n\n`;
+                        
+                        // Analyse des absences
+                        if (totalAbsences === 0) {
+                            mockSynthesis += `L'assiduité est parfaite, aucune absence n'a été enregistrée. C'est un excellent point pour la réussite scolaire. `;
+                        } else if (totalAbsences <= 3) {
+                            mockSynthesis += `Quelques absences (${totalAbsences}) ont été notées, mais l'assiduité globale reste correcte. `;
+                        } else {
+                            mockSynthesis += `Attention au taux d'absentéisme qui commence à être élevé avec ${totalAbsences} absences (dont ${justifiedAbsences} justifiées). Une meilleure régularité est attendue. `;
+                        }
+
+                        // Analyse des notes
+                        if (grades.length === 0) {
+                            mockSynthesis += `\n\nAucune note n'a encore été saisie, il n'est donc pas possible d'évaluer le niveau académique pour le moment.`;
+                        } else {
+                            const average = grades.reduce((acc, curr) => acc + parseFloat(curr.score), 0) / grades.length;
+                            mockSynthesis += `\n\nConcernant les résultats scolaires, la moyenne calculée à partir des notes actuelles est de ${average.toFixed(2)}/20. `;
+                            
+                            if (average >= 16) {
+                                mockSynthesis += `C'est un excellent niveau ! Le travail est sérieux, rigoureux et les résultats sont très satisfaisants. Félicitations, continuez dans cette voie.`;
+                            } else if (average >= 14) {
+                                mockSynthesis += `Le niveau global est très bon. Le travail porte ses fruits.`;
+                            } else if (average >= 12) {
+                                mockSynthesis += `Les résultats sont satisfaisants et réguliers. Avec un peu plus d'efforts, le niveau pourrait devenir excellent.`;
+                            } else if (average >= 10) {
+                                mockSynthesis += `Les résultats sont justes. Il faut s'investir davantage et redoubler d'efforts pour consolider les acquis.`;
+                            } else {
+                                mockSynthesis += `Le niveau actuel est malheureusement insuffisant. Un travail plus régulier, méthodique et rigoureux est nécessaire pour progresser au prochain trimestre.`;
+                            }
+                        }
+
+                        return res.json({ synthesis: mockSynthesis });
                     }
 
                     try {

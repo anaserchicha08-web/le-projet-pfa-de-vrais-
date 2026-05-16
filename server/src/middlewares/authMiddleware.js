@@ -17,6 +17,7 @@ const authenticateToken = (req, res, next) => {
 
 const authorizeRoles = (...roles) => {
     return (req, res, next) => {
+        console.log('authorizeRoles check:', { allowedRoles: roles, userRole: req.user?.role, userId: req.user?.id });
         if (!req.user || !roles.includes(req.user.role)) {
             return res.status(403).json({ message: 'Access forbidden. Insufficient permissions.' });
         }

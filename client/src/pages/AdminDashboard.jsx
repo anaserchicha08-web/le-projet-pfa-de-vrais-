@@ -220,7 +220,7 @@ const AdminDashboard = () => {
                                             <option value="ADMIN" style={{color: 'black'}}>Administrateur</option>
                                         </select>
                                         {newUser.role === 'STUDENT' && (
-                                            <select className="glass-input" value={newUser.class_id} onChange={e => setNewUser({...newUser, class_id: e.target.value})}>
+                                            <select className="glass-input" value={newUser.class_id || ''} onChange={e => setNewUser({...newUser, class_id: e.target.value ? parseInt(e.target.value) : ''})}>
                                                 <option value="" style={{color: 'black'}}>Sélectionner une classe (optionnel)</option>
                                                 {classesList.map(c => <option key={c.id} value={c.id} style={{color: 'black'}}>{c.name} - {c.level}</option>)}
                                             </select>
@@ -236,6 +236,7 @@ const AdminDashboard = () => {
                                             <th>Nom</th>
                                             <th>Email</th>
                                             <th>Rôle</th>
+                                            <th>Classe</th>
                                             <th>Actions</th>
                                         </tr>
                                     </thead>
@@ -255,6 +256,9 @@ const AdminDashboard = () => {
                                                     }}>
                                                         {u.role}
                                                     </span>
+                                                </td>
+                                                <td>
+                                                    {u.role === 'STUDENT' ? (classesList.find(c => c.id === u.class_id)?.name || 'Non assigné') : '-'}
                                                 </td>
                                                 <td>
                                                     <button style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', marginRight: '1rem' }} onClick={() => setEditingUser(u)}>Modifier</button>
@@ -460,8 +464,8 @@ const AdminDashboard = () => {
                                             <tr key={g.id}>
                                                 <td>{g.student_name}</td>
                                                 <td>{g.subject_name}</td>
-                                                <td>{g.value}/20</td>
-                                                <td>{g.comments}</td>
+                                                <td>{g.score}/20</td>
+                                                <td>{g.description}</td>
                                                 <td>
                                                     <button style={{ background: 'none', border: 'none', color: 'var(--primary-color)', cursor: 'pointer', marginRight: '1rem' }} onClick={() => setEditingGrade(g)}>Modifier</button>
                                                     <button style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer' }} onClick={async () => {
@@ -507,9 +511,15 @@ const AdminDashboard = () => {
                                                 <td>
                                                     <button style={{ background: 'none', border: 'none', color: 'var(--primary-color)', cursor: 'pointer', marginRight: '1rem' }} onClick={() => setEditingAbsence(a)}>Justifier</button>
                                                     <button style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer' }} onClick={async () => {
-                                                        if (confirm('Supprimer cette absence ?')) {
-                                                            await axios.delete(`http://localhost:5005/api/absences/${a.id}`);
-                                                            fetchAbsences();
+                                                        if (confirm('Supprimer cette absence définitivement ?')) {
+                                                            try {
+                                                                await axios.delete(`http://localhost:5005/api/absences/${a.id}`);
+                                                                await fetchAbsences();
+                                                                alert('Absence supprimée avec succès !');
+                                                            } catch (error) {
+                                                                console.error(error);
+                                                                alert('Erreur lors de la suppression : ' + (error.response?.data?.message || error.message));
+                                                            }
                                                         }
                                                     }}>Supprimer</button>
                                                 </td>
@@ -545,7 +555,7 @@ const AdminDashboard = () => {
                             <option value="ADMIN" style={{color: 'black'}}>Administrateur</option>
                         </select>
                         {editingUser.role === 'STUDENT' && (
-                            <select className="glass-input" value={editingUser.class_id || ''} onChange={e => setEditingUser({...editingUser, class_id: e.target.value})}>
+                            <select className="glass-input" value={editingUser.class_id || ''} onChange={e => setEditingUser({...editingUser, class_id: e.target.value ? parseInt(e.target.value) : ''})}>
                                 <option value="" style={{color: 'black'}}>Sélectionner une classe</option>
                                 {classesList.map(c => <option key={c.id} value={c.id} style={{color: 'black'}}>{c.name} - {c.level}</option>)}
                             </select>
@@ -567,13 +577,13 @@ const AdminDashboard = () => {
                     <form onSubmit={async (e) => {
                         e.preventDefault();
                         try {
-                            await axios.put(`http://localhost:5005/api/grades/${editingGrade.id}`, { value: editingGrade.value, comments: editingGrade.comments });
+                            await axios.put(`http://localhost:5005/api/grades/${editingGrade.id}`, { score: editingGrade.score, description: editingGrade.description });
                             setEditingGrade(null);
                             fetchGrades();
                         } catch (error) { alert('Erreur lors de la modification'); }
                     }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <input type="number" step="0.25" min="0" max="20" className="glass-input" value={editingGrade.value} onChange={e => setEditingGrade({...editingGrade, value: e.target.value})} required placeholder="Note sur 20" />
-                        <textarea className="glass-input" value={editingGrade.comments || ''} onChange={e => setEditingGrade({...editingGrade, comments: e.target.value})} placeholder="Commentaire" />
+                        <input type="number" step="0.25" min="0" max="20" className="glass-input" value={editingGrade.score} onChange={e => setEditingGrade({...editingGrade, score: e.target.value})} required placeholder="Note sur 20" />
+                        <textarea className="glass-input" value={editingGrade.description || ''} onChange={e => setEditingGrade({...editingGrade, description: e.target.value})} placeholder="Commentaire" />
                         <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
                             <button type="submit" className="glass-button" style={{ flex: 1 }}>Sauvegarder</button>
                             <button type="button" className="glass-button" style={{ flex: 1, background: 'rgba(255,255,255,0.1)' }} onClick={() => setEditingGrade(null)}>Annuler</button>

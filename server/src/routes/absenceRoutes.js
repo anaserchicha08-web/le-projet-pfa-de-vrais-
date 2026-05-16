@@ -7,8 +7,8 @@ router.use(authenticateToken);
 
 router.get('/student/:student_id', getAbsencesByStudent);
 router.get('/', authorizeRoles('ADMIN', 'TEACHER'), getAllAbsences);
-router.post('/', authorizeRoles('ADMIN'), createAbsence);
-router.put('/:id', authorizeRoles('ADMIN'), updateAbsence);
-router.delete('/:id', authorizeRoles('ADMIN'), deleteAbsence);
+router.post('/', authorizeRoles('ADMIN', 'TEACHER'), createAbsence);
+router.put('/:id', authorizeRoles('ADMIN', 'TEACHER'), updateAbsence);
+router.delete('/:id', authorizeRoles('ADMIN', 'TEACHER'), deleteAbsence);
 
 module.exports = router;

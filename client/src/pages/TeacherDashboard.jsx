@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Users, FileText, LogOut, Calendar } from 'lucide-react';
+import { Users, FileText, LogOut, Calendar, Clock } from 'lucide-react';
 import axios from 'axios';
 import CalendarView from '../components/CalendarView';
 
@@ -22,8 +22,14 @@ const TeacherDashboard = () => {
     const [subjectGrades, setSubjectGrades] = useState([]);
     const [gradeForm, setGradeForm] = useState({});
 
+    // Absences states
+    const [absencesClassId, setAbsencesClassId] = useState('');
+    const [absencesDate, setAbsencesDate] = useState(new Date().toISOString().split('T')[0]);
+    const [classStudentsForAbsences, setClassStudentsForAbsences] = useState([]);
+    const [allAbsences, setAllAbsences] = useState([]);
+
     const myClasses = Array.from(new Map(timetables.map(t => [t.class_id, { id: t.class_id, name: t.class_name }])).values());
-    const mySubjectsForSelectedClass = Array.from(new Map(timetables.filter(t => t.class_id === gradesClassId).map(t => [t.subject_id, { id: t.subject_id, name: t.subject_name }])).values());
+    const mySubjectsForSelectedClass = Array.from(new Map(timetables.filter(t => t.class_id.toString() === gradesClassId).map(t => [t.subject_id, { id: t.subject_id, name: t.subject_name }])).values());
     
     useEffect(() => {
         if (!user || user.role !== 'TEACHER') {
@@ -80,6 +86,22 @@ const TeacherDashboard = () => {
         } catch (error) { console.error('Error fetching grades', error); }
     };
 
+    useEffect(() => {
+        if (absencesClassId) {
+            axios.get(`http://localhost:5005/api/users/class/${absencesClassId}`)
+                .then(res => setClassStudentsForAbsences(res.data))
+                .catch(err => console.error(err));
+            fetchAllAbsences();
+        }
+    }, [absencesClassId]);
+
+    const fetchAllAbsences = async () => {
+        try {
+            const res = await axios.get('http://localhost:5005/api/absences');
+            setAllAbsences(res.data);
+        } catch (error) { console.error('Error fetching absences', error); }
+    };
+
     const handleSaveGrade = async (studentId, existingGradeId) => {
         const data = gradeForm[studentId];
         if (!data || !data.score) return alert('Veuillez saisir une note valide.');
@@ -95,6 +117,21 @@ const TeacherDashboard = () => {
             fetchSubjectGrades(gradesSubjectId);
         } catch (error) {
             alert('Erreur lors de la sauvegarde de la note.');
+        }
+    };
+
+    const handleToggleAbsence = async (studentId) => {
+        const existingAbsence = allAbsences.find(a => a.student_id === studentId && a.date === absencesDate);
+        try {
+            if (existingAbsence) {
+                await axios.delete(`http://localhost:5005/api/absences/${existingAbsence.id}`);
+            } else {
+                await axios.post(`http://localhost:5005/api/absences`, { student_id: studentId, date: absencesDate });
+            }
+            fetchAllAbsences();
+        } catch (error) {
+            console.error(error.response?.data || error);
+            alert("Erreur lors de la mise à jour de l'absence: " + (error.response?.data?.message || error.message));
         }
     };
 
@@ -122,6 +159,9 @@ const TeacherDashboard = () => {
                     </a>
                     <a href="#" className={`nav-link ${activeTab === 'grades' ? 'active' : ''}`} onClick={(e) => { e.preventDefault(); setActiveTab('grades'); }}>
                         <FileText size={20} /> Saisie des notes
+                    </a>
+                    <a href="#" className={`nav-link ${activeTab === 'absences' ? 'active' : ''}`} onClick={(e) => { e.preventDefault(); setActiveTab('absences'); }}>
+                        <Clock size={20} /> Saisie des absences
                     </a>
                 </nav>
 
@@ -270,6 +310,72 @@ const TeacherDashboard = () => {
                                             {classStudentsForGrades.length === 0 && (
                                                 <tr>
                                                     <td colSpan="4" style={{ textAlign: 'center' }}>Aucun étudiant dans cette classe.</td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {activeTab === 'absences' && (
+                        <div>
+                            <h2>Saisie des absences</h2>
+                            <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Sélectionnez une classe et une date pour marquer les absences.</p>
+                            
+                            <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', background: 'rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '8px' }}>
+                                <select className="glass-input" value={absencesClassId} onChange={e => setAbsencesClassId(e.target.value)} style={{ flex: 1 }}>
+                                    <option value="" style={{color: 'black'}}>1. Sélectionner une classe...</option>
+                                    {myClasses.map(c => <option key={c.id} value={c.id} style={{color: 'black'}}>{c.name}</option>)}
+                                </select>
+
+                                <input 
+                                    type="date" 
+                                    className="glass-input" 
+                                    value={absencesDate} 
+                                    onChange={e => { setAbsencesDate(e.target.value); fetchAllAbsences(); }} 
+                                    disabled={!absencesClassId} 
+                                    style={{ flex: 1 }}
+                                />
+                            </div>
+
+                            {absencesClassId && (
+                                <div style={{ overflowX: 'auto' }}>
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Nom de l'étudiant</th>
+                                                <th>Statut (Le {absencesDate})</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {classStudentsForAbsences.map(student => {
+                                                const isAbsent = allAbsences.find(a => a.student_id === student.id && a.date === absencesDate);
+                                                
+                                                return (
+                                                    <tr key={student.id}>
+                                                        <td>{student.name}</td>
+                                                        <td>
+                                                            <span style={{ color: isAbsent ? 'var(--danger)' : 'var(--success)', fontWeight: 'bold' }}>
+                                                                {isAbsent ? 'Absent(e)' : 'Présent(e)'}
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <button 
+                                                                className={`glass-button ${isAbsent ? 'danger' : ''}`} 
+                                                                style={{ padding: '0.5rem 1rem', background: isAbsent ? 'rgba(239, 68, 68, 0.2)' : '' }}
+                                                                onClick={() => handleToggleAbsence(student.id)}
+                                                            >
+                                                                {isAbsent ? 'Marquer Présent' : 'Marquer Absent'}
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                            {classStudentsForAbsences.length === 0 && (
+                                                <tr>
+                                                    <td colSpan="3" style={{ textAlign: 'center' }}>Aucun étudiant dans cette classe.</td>
                                                 </tr>
                                             )}
                                         </tbody>
